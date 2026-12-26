@@ -25,9 +25,13 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Inspect Android project
+        working-directory: android
+        run: ls -la && ls -la app || true
+
       - name: Build Debug APK
         working-directory: android
-        run: gradle assembleDebug --stacktrace --warning-mode=summary
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
