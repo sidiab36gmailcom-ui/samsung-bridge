@@ -15,13 +15,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class BridgeService : Service() {
-    private val executor = Executors.newSingleThreadScheduledExecutor()
-    private var baseUrl: String = "https://bridge-ahip.vercel.app"
+    private var scheduler = Executors.newSingleThreadScheduledExecutor()
+    private var baseUrl: String = "https://samsung-bridge-ahip.vercel.app"
     private var token: String = ""
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        baseUrl = intent?.getStringExtra("url") ?: baseUrl
-        token = intent?.getStringExtra("token") ?: token
+        val incomingUrl = intent?.getStringExtra("url")?.trim()
+        val incomingToken = intent?.getStringExtra("token")?.trim()
+        if (!incomingUrl.isNullOrEmpty()) baseUrl = incomingUrl
+        if (!incomingToken.isNullOrEmpty()) token = incomingToken
 
         createNotificationChannel()
         val notification = Notification.Builder(this, "bridge_channel")
@@ -30,18 +32,27 @@ class BridgeService : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .build()
 
-        startForeground(1, notification)
+        try {
+            startForeground(1, notification)
+        } catch (_: Exception) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
-        executor.shutdownNow()
-        val scheduler = Executors.newSingleThreadScheduledExecutor()
+        scheduler.shutdownNow()
+        scheduler = Executors.newSingleThreadScheduledExecutor()
         scheduler.scheduleAtFixedRate({
             try {
+                if (token.isBlank()) return@scheduleAtFixedRate
                 val battery = readBatteryPercent()
-                postJson("$baseUrl/api/report", """{"battery":"$battery%","notice":"Service active"}""")
+                postJson(
+                    "$baseUrl/api/report",
+                    """{"battery":"$battery%","notice":"Service active"}"""
+                )
                 getCommand("$baseUrl/api/command")
             } catch (_: Exception) {
             }
-        }, 0, 10, TimeUnit.SECONDS)
+        }, 0, 30, TimeUnit.SECONDS)
 
         return START_STICKY
     }
@@ -86,6 +97,11 @@ class BridgeService : Service() {
             NotificationManager.IMPORTANCE_LOW
         )
         manager.createNotificationChannel(channel)
+    }
+
+    override fun onDestroy() {
+        scheduler.shutdownNow()
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
