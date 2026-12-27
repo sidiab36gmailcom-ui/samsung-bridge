@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -25,6 +26,10 @@ class MainActivity : Activity() {
 
         val prefs = getSharedPreferences("bridge_prefs", Context.MODE_PRIVATE)
         val defaultUrl = "https://samsung-bridge-ahip.vercel.app"
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.WHITE)
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -50,6 +55,12 @@ class MainActivity : Activity() {
             setTextColor(Color.BLACK)
         }
 
+        val photoUrlInput = EditText(this).apply {
+            hint = "photoUrl (رابط صورة أو data:image/...)"
+            setText(prefs.getString("photoUrl", "") ?: "")
+            setTextColor(Color.BLACK)
+        }
+
         val statusText = TextView(this).apply {
             text = "الحالة: جاهز (وضع آمن)"
             textSize = 16f
@@ -64,12 +75,18 @@ class MainActivity : Activity() {
 
         fun currentToken(): String = tokenInput.text.toString().trim()
 
+        fun currentPhotoUrl(): String = photoUrlInput.text.toString().trim()
+
+        fun escapeJson(value: String): String =
+            value.replace("\\", "\\\\").replace("\"", "\\\"")
+
         val saveBtn = Button(this).apply {
             text = "حفظ الإعدادات"
             setOnClickListener {
                 prefs.edit()
                     .putString("url", currentUrl())
                     .putString("token", currentToken())
+                    .putString("photoUrl", currentPhotoUrl())
                     .apply()
                 statusText.setTextColor(Color.BLACK)
                 statusText.text = "الحالة: تم الحفظ"
@@ -77,11 +94,16 @@ class MainActivity : Activity() {
         }
 
         val sendOnceBtn = Button(this).apply {
-            text = "إرسال تقرير الآن"
+            text = "إرسال تقرير / لقطة الآن"
             setOnClickListener {
                 val url = currentUrl()
                 val token = currentToken()
-                prefs.edit().putString("url", url).putString("token", token).apply()
+                val photoUrl = currentPhotoUrl()
+                prefs.edit()
+                    .putString("url", url)
+                    .putString("token", token)
+                    .putString("photoUrl", photoUrl)
+                    .apply()
 
                 if (token.isEmpty()) {
                     statusText.setTextColor(Color.RED)
@@ -95,7 +117,12 @@ class MainActivity : Activity() {
                 ioExecutor.execute {
                     try {
                         val battery = readBatteryPercent()
-                        val body = """{"battery":"$battery%","notice":"Manual snapshot check"}"""
+                        val photoPart = if (photoUrl.isNotEmpty()) {
+                            ""","photoUrl":"${escapeJson(photoUrl)}""""
+                        } else {
+                            ""
+                        }
+                        val body = """{"battery":"$battery%","notice":"Manual snapshot check"$photoPart}"""
                         val code = postReport("$url/api/report", token, body)
                         runOnUiThread {
                             if (code in 200..299) {
@@ -121,7 +148,11 @@ class MainActivity : Activity() {
             setOnClickListener {
                 val url = currentUrl()
                 val token = currentToken()
-                prefs.edit().putString("url", url).putString("token", token).apply()
+                prefs.edit()
+                    .putString("url", url)
+                    .putString("token", token)
+                    .putString("photoUrl", currentPhotoUrl())
+                    .apply()
 
                 try {
                     val intent = Intent(this@MainActivity, BridgeService::class.java).apply {
@@ -145,12 +176,14 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(urlInput)
         root.addView(tokenInput)
+        root.addView(photoUrlInput)
         root.addView(statusText)
         root.addView(saveBtn)
         root.addView(sendOnceBtn)
         root.addView(startServiceBtn)
 
-        setContentView(root)
+        scroll.addView(root)
+        setContentView(scroll)
     }
 
     private fun readBatteryPercent(): Int {
