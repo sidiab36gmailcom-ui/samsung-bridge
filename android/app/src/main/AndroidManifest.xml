@@ -1,11 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
-        android:label="Samsung Bridge"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:label="Droid Mirror"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AppCompat">
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -16,8 +22,9 @@
         </activity>
 
         <service
-            android:name=".BridgeService"
-            android:foregroundServiceType="dataSync"
-            android:exported="false" />
+            android:name=".ScreenMirroringService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
     </application>
 </manifest>
